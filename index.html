@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tanmay: software by day, ATVA after hours</title>
+    <meta name="description" content="Tanmay builds software at Avalara by day and builds ATVA, a marketing company, after hours." />
+    <meta name="theme-color" content="#ff4b12" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23f4f3ec'/><path d='M16 9l7 5-2.700 8h-8.600L9 14z' fill='%23121815'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="loading">
+    <a class="skip" href="#hi" data-s="end">Skip to the end</a>
+    <div class="loader" aria-hidden="true"><span id="count">0</span></div>
+    <div id="print" aria-hidden="true"></div>
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <header>
+      <a class="mark" href="#kickoff" data-s="0">Tanmay</a>
+      <nav aria-label="Main">
+        <a href="#nine" data-s="14">9 to 5</a>
+        <a href="#after" data-s="66">After hours</a>
+        <a href="#pitchless" data-s="131">Off the pitch</a>
+        <a href="#movies" data-s="movies">Movies</a>
+        <a href="#hi" data-s="hi">Say hi</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="kickoff">
+        <h1 class="painted">Tanmay</h1>
+        <div class="board intro" id="p-intro"><p></p><span class="hint">Scroll to dribble. Tap the ball to juggle.</span></div>
+      </section>
+      <section id="nine">
+        <h2 class="painted">9 to 5</h2>
+        <div class="board" id="p-nine"><p></p></div>
+        <div id="projects"></div>
+      </section>
+      <section id="after">
+        <h2 class="painted">After hours</h2>
+        <div class="board" id="p-after"><p></p></div>
+        <div id="steps"></div>
+      </section>
+      <section id="pitchless">
+        <h2 class="painted">Off the pitch</h2>
+        <div class="board" id="p-trail"><p></p></div>
+        <div id="gallery">
+          <div class="strip">
+            <div class="slot"></div>
+            <div class="lead"><h3>Camera roll</h3><p></p></div>
+            <div class="slot last"></div>
+          </div>
+        </div>
+      </section>
+      <section id="movies">
+        <h2 class="painted">Movie night</h2>
+        <div id="tickets"></div>
+      </section>
+      <section id="hi">
+        <div id="contact">
+          <h2 class="painted">Come say hi</h2>
+          <ul id="ways"></ul>
+        </div>
+      </section>
+    </main>
+
+    <div id="flash" aria-hidden="true"></div>
+    <dialog id="viewer" data-lenis-prevent aria-label="Photo"><div></div><p></p><form method="dialog"><button>Close</button></form></dialog>
+    <dialog id="films" data-lenis-prevent aria-labelledby="films-title"><form method="dialog"><button>Close</button></form><h2 id="films-title"></h2><ul></ul></dialog>
+    <button id="kick" type="button" aria-label="Kick the ball up"></button>
+    <output id="juggle" aria-live="polite"></output>
+    <div id="track" aria-hidden="true"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
