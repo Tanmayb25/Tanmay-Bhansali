@@ -29,27 +29,24 @@
     <main>
       <section id="kickoff">
         <h1 class="painted">Tanmay</h1>
-        <div class="board intro" id="p-intro"><p></p><span class="hint">Scroll to dribble. Tap the ball to juggle.</span></div>
+        <div class="board pass intro" id="p-intro" data-part="Kick-off"><p></p><span class="hint">Scroll to dribble. Tap the ball to juggle.</span></div>
       </section>
       <section id="nine">
         <h2 class="painted">9 to 5</h2>
-        <div class="board" id="p-nine"><p></p></div>
+        <div class="board pass" id="p-nine" data-part="9 to 5"><p></p></div>
         <div id="projects"></div>
       </section>
       <section id="after">
         <h2 class="painted">After hours</h2>
-        <div class="board" id="p-after"><p></p></div>
+        <div class="board pass" id="p-after" data-part="After hours"><p></p></div>
         <div id="steps"></div>
       </section>
       <section id="pitchless">
         <h2 class="painted">Off the pitch</h2>
-        <div class="board" id="p-trail"><p></p></div>
+        <div class="board pass" id="p-trail" data-part="Off the pitch"><p></p></div>
         <div id="gallery">
-          <div class="strip">
-            <div class="slot"></div>
-            <div class="lead"><h3>Camera roll</h3><p></p></div>
-            <div class="slot last"></div>
-          </div>
+          <h3 class="painted">Camera roll</h3>
+          <div class="book"></div>
         </div>
       </section>
       <section id="movies">
@@ -65,7 +62,7 @@
     </main>
 
     <div id="flash" aria-hidden="true"></div>
-    <dialog id="viewer" data-lenis-prevent aria-label="Photo"><div></div><p></p><form method="dialog"><button>Close</button></form></dialog>
+    <dialog id="viewer" data-lenis-prevent aria-labelledby="viewer-title"><div class="stage"></div><form method="dialog"><button>Close</button></form><div class="foot"><h2 id="viewer-title"></h2><div class="reel"><button type="button" class="prev">Back</button><div class="thumbs"></div><button type="button" class="next">Next</button></div></div></dialog>
     <dialog id="films" data-lenis-prevent aria-labelledby="films-title"><form method="dialog"><button>Close</button></form><h2 id="films-title"></h2><ul></ul></dialog>
     <button id="kick" type="button" aria-label="Kick the ball up"></button>
     <output id="juggle" aria-live="polite"></output>

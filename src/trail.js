@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { EDGE, COURT_X, COURT_Y, SUMMIT, STONES, climb, trailZ } from './path.js'
 import { TRAIL } from './content.js'
-import { photoFor } from './photos.js'
+import { photosFor } from './photos.js'
 
 const { smoothstep, lerp } = THREE.MathUtils
 
@@ -133,17 +133,17 @@ function hillsideWord(text, x0, z, group) {
   const face = new THREE.Color('#f7f5ec'), side = new THREE.Color('#ff4b12')
   let x = x0
   for (const ch of text) {
-    if (ch === ' ') { x += 0.7; continue }
+    if (ch === ' ') { x += 0.55; continue }
     let wide = 1
     const tex = canvasTexture(256, 256, (g, w) => {
       g.font = '290px Bungee'
-      wide = (Math.min(g.measureText(ch).width, 250) / w) * 2.1
+      wide = (Math.min(g.measureText(ch).width, 250) / w) * 1.6
       g.textAlign = 'center'
       g.fillStyle = '#fff'
       g.fillText(ch, w / 2, 236, 250)
     })
     const g = new THREE.Group()
-    const geo = new THREE.PlaneGeometry(2.1, 2.1)
+    const geo = new THREE.PlaneGeometry(1.6, 1.6)
     for (let i = 0; i < 9; i++) {
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, color: i ? side : face, side: THREE.DoubleSide, roughness: 0.7 }))
       m.position.z = -i * 0.045
@@ -152,30 +152,69 @@ function hillsideWord(text, x0, z, group) {
       g.add(m)
     }
     x += wide / 2
-    g.position.set(x, groundAt(x, z) + 0.92, z)
+    g.position.set(x, groundAt(x, z) + 0.7, z)
     g.rotation.set(-0.06, (rand() - 0.5) * 0.16, (rand() - 0.5) * 0.09)
     group.add(g)
     x += wide / 2 + 0.06
   }
 }
 
-async function signpost(label, x, group) {
+// One hobby: a huge photo with smaller ones around it, springing out of the hillside as the ball arrives.
+// Places are [x, height above the hill, z, width, height, tilt]
+const WALL = {
+  wide: [[-0.4, 0.5, -3.7, 8, 5.4, 0], [-4.7, 0.2, -2.7, 2.7, 2.05, 0.05], [5, 2.75, -4.3, 2.9, 2.2, -0.05], [4.75, 0.1, -2.9, 2.7, 2.05, 0.05]],
+  tall: [[0, 0.7, -3.7, 5.6, 4.6, 0], [-1.7, 5.7, -4.2, 2.7, 2.1, 0.05], [1.5, 5.5, -4.4, 2.6, 2.3, -0.05], [3.6, 0.1, -2.9, 1.9, 1.6, 0.06]],
+}
+const BLANK = ['#2b2550', '#a83a1c', '#24602c', '#3a3468']
+
+async function photoWall(label, x, turn, group) {
   const wood = new THREE.MeshStandardMaterial({ color: '#4a3527', roughness: 0.9 })
   const yellow = new THREE.MeshStandardMaterial({ color: '#ffb800', roughness: 0.55 })
   const white = new THREE.MeshStandardMaterial({ color: '#f4f3ec', roughness: 0.7 })
-  const g = new THREE.Group()
-  const add = (geo, mat, px, py, pz) => {
-    const m = new THREE.Mesh(geo, mat)
-    m.position.set(px, py, pz)
-    m.castShadow = m.receiveShadow = true
-    g.add(m)
-    return m
-  }
-  for (const px of [-1.35, 1.35]) add(new THREE.CylinderGeometry(0.09, 0.11, 5.4, 12), wood, px, 1.9, -0.12)
+  const all = new THREE.Group()
+  group.add(all)
+  const photos = await photosFor(label, 4)
+  const blanks = photos.length === 0
+  const list = blanks ? WALL.wide.map((_, i) => ({ blank: i })) : photos
+
+  const boards = list.map((photo, i) => {
+    const g = new THREE.Group()
+    let map, ratio = photo.ratio
+    if (blanks) {
+      ratio = i ? 1.33 : 1.5
+      map = canvasTexture(1200, Math.round(1200 / ratio), (c, w, h) => {
+        c.fillStyle = BLANK[(i + turn) % 4]
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = '#f4f3ec'
+        c.textAlign = 'center'
+        c.font = `${i ? 120 : 104}px Bungee`
+        c.fillText('YOUR PHOTO', w / 2, h / 2 + 16)
+        c.font = `600 ${i ? 76 : 48}px "Schibsted Grotesk Variable"`
+        c.fillText('Placeholder', w / 2, h / 2 + (i ? 118 : 92))
+      })
+    } else if (photo.video) {
+      map = new THREE.VideoTexture(photo.el)
+      map.colorSpace = THREE.SRGBColorSpace
+    } else {
+      const wide = Math.min(i ? 900 : 1600, photo.el.naturalWidth)
+      map = canvasTexture(wide, Math.round(wide / ratio), (c, w, h) => c.drawImage(photo.el, 0, 0, w, h))
+    }
+    const mesh = (geo, mat, shadow) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; g.add(m); return m }
+    const frame = mesh(new THREE.BoxGeometry(1, 1, 0.12), white, true)
+    // photos keep their own colours instead of picking up the sunset
+    const pic = mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, toneMapped: false }), false)
+    pic.position.z = 0.07
+    const posts = [0, 1].map(() => mesh(new THREE.CylinderGeometry(0.1, 0.12, 1, 10), wood, true))
+    all.add(g)
+    return { g, map, ratio, frame, pic, posts, el: photo.video ? photo.el : null }
+  })
+
   // finger board, pointing up the trail
+  const sign = new THREE.Group()
   const s = new THREE.Shape()
   s.moveTo(-1.85, -0.42).lineTo(1.6, -0.42).lineTo(2.15, 0).lineTo(1.6, 0.42).lineTo(-1.85, 0.42)
-  add(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelSize: 0.015, bevelThickness: 0.015 }), yellow, 0, 4.12, 0)
+  const plank = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelSize: 0.015, bevelThickness: 0.015 }), yellow)
+  plank.castShadow = true
   const text = canvasTexture(1024, 224, (c, w, h) => {
     c.fillStyle = '#17130a'
     c.textAlign = 'center'
@@ -183,31 +222,53 @@ async function signpost(label, x, group) {
     fit(c, label, w * 0.9, 190)
     c.fillText(label, w / 2, h * 0.54)
   })
-  const t = add(new THREE.PlaneGeometry(3.5, 0.765), new THREE.MeshStandardMaterial({ map: text, transparent: true, roughness: 0.6 }), -0.08, 4.12, 0.125)
-  t.castShadow = false
-  // the photo
-  add(new THREE.BoxGeometry(3.7, 2.7, 0.09), white, 0, 2.15, 0)
-  const img = await photoFor(label)
-  const pic = canvasTexture(1152, 816, (c, w, h) => {
-    if (img) {
-      const k = Math.max(w / img.width, h / img.height)
-      c.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k)
-      return
-    }
-    c.fillStyle = '#2b2550'
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#f4f3ec'
-    c.textAlign = 'center'
-    c.font = '92px Bungee'
-    c.fillText('YOUR PHOTO', w / 2, h / 2 + 10)
-    c.font = '600 44px "Schibsted Grotesk Variable"'
-    c.fillText('Placeholder', w / 2, h / 2 + 84)
+  const words = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.765), new THREE.MeshStandardMaterial({ map: text, transparent: true, roughness: 0.6 }))
+  words.position.set(-0.08, 0, 0.125)
+  sign.add(plank, words)
+  boards[0].g.add(sign)
+
+  const layout = (tall) => boards.forEach((b, i) => {
+    let [dx, up, z, w, h, tilt] = WALL[tall ? 'tall' : 'wide'][i]
+    // let the big one keep its own shape, within reason
+    if (i === 0) { const r = THREE.MathUtils.clamp(b.ratio, tall ? 0.8 : 1.1, tall ? 1.3 : 1.7); if (w / h > r) w = h * r; else h = w / r }
+    const px = x + dx
+    const foot = groundAt(px, z), clear = Math.max(foot, groundAt(px + w * 0.42, z)) - foot
+    b.base = foot
+    b.height = up + clear + h + 1
+    b.g.position.set(px, foot, z)
+    b.tilt = tilt
+    b.g.rotation.y = -0.05
+    const mid = up + clear + h / 2
+    b.frame.position.y = b.pic.position.y = mid
+    b.frame.scale.set(w + 0.34, h + 0.34, 1)
+    b.pic.scale.set(w, h, 1)
+    const want = w / h
+    b.map.repeat.set(Math.min(1, want / b.ratio), Math.min(1, b.ratio / want))
+    b.map.offset.set((1 - b.map.repeat.x) / 2, (1 - b.map.repeat.y) / 2)
+    const tallPost = up + clear + 1.6
+    b.posts.forEach((p, k) => {
+      p.visible = !(tall && (i === 1 || i === 2)) || k === 0
+      p.position.set((k ? 1 : -1) * w * 0.34, up + clear - tallPost / 2, -0.14)
+      p.scale.y = tallPost
+    })
+    if (i === 0) sign.position.set(-w / 2 + 1.35, mid + h / 2 + 0.12, 0.16)
   })
-  add(new THREE.PlaneGeometry(3.39, 2.4), new THREE.MeshStandardMaterial({ map: pic, roughness: 0.6 }), 0, 2.15, 0.05).castShadow = false
-  const z = -2.7
-  g.position.set(x, groundAt(x, z) - 0.1, z)
-  g.rotation.y = -0.07
-  group.add(g)
+
+  const spring = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2)
+  const gone = Math.max(x + 4.5, 174) // everything ducks back down before the summit
+  const update = (at, still) => {
+    const show = at > x - 17 && at < gone + 5
+    all.visible = show
+    boards.forEach((b, i) => {
+      const from = x - 14.5 + i * 1.3
+      const k = still ? 1 : spring(THREE.MathUtils.clamp((at - from) / 6, 0, 1)) * (1 - smoothstep(at, gone + i * 0.3, gone + 4))
+      b.g.position.y = b.base - (1 - k) * b.height
+      b.g.rotation.z = b.tilt + (1 - k) * (i % 2 ? 0.25 : -0.16)
+      b.g.visible = show && k > 0.01
+      if (b.el) { if (b.g.visible && !still) { if (b.el.paused) b.el.play().catch(() => {}) } else if (!b.el.paused) b.el.pause() }
+    })
+  }
+  return { group: all, layout, update }
 }
 
 function rocks(group) {
@@ -222,7 +283,7 @@ function rocks(group) {
   const spots = STONES.map((x) => [x, trailZ(x), 0.42, 0.04])
   for (let i = 0; i < 90; i++) {
     const x = 124 + rand() * 74, z = -8 + rand() * 18
-    const signs = TRAIL.signs.some((_, k) => Math.abs(x - signX(k)) < 2.6 && z < 0.5 && z > -4)
+    const signs = TRAIL.signs.some((_, k) => Math.abs(x - signX(k)) < 5.6 && z < 0.2 && z > -6)
     if (Math.abs(z - trailZ(x)) < 1.7 || signs || (x < 148 && z > -5.5 && z < -1)) continue
     spots.push([x, z, 0.12 + 0.75 * rand() ** 3, 0])
   }
@@ -239,9 +300,9 @@ function rocks(group) {
   group.add(mesh)
 }
 
-export const signX = (i) => 151 + i * 10
+export const signX = (i) => 148.5 + i * 12.8
 
-export async function createTrail(count) {
+export async function createTrail(count, narrow) {
   const u = { uTime: { value: 0 } }
   const group = new THREE.Group()
 
@@ -261,7 +322,9 @@ export async function createTrail(count) {
   group.add(blades)
   rocks(group)
   hillsideWord('OFF THE PITCH', COURT_X + 6.2, -3.2, group)
-  await Promise.all(TRAIL.signs.map((s, i) => signpost(s, signX(i), group)))
+  const walls = await Promise.all(TRAIL.signs.map((s, i) => photoWall(s, signX(i), i, group)))
+  const layout = (tall) => walls.forEach((w) => w.layout(tall))
+  layout(narrow)
 
   // corner flag at the top
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 10), new THREE.MeshStandardMaterial({ color: '#f4f3ec' }))
@@ -323,13 +386,14 @@ export async function createTrail(count) {
   sky.renderOrder = 5 // last, so it only fills what is left
   sky.frustumCulled = false
   group.add(sky)
-  const near = group.children.filter((c) => c !== ground && c !== blades && c !== peaks && c !== sky)
-  const update = (s, wide) => {
+  const near = group.children.filter((c) => !walls.some((w) => w.group === c) && c !== ground && c !== blades && c !== peaks && c !== sky)
+  const update = (s, wide, still) => {
     group.visible = s > EDGE
+    walls.forEach((w) => w.update(group.visible ? s : 0, still))
     if (!group.visible) return
     for (const c of near) c.visible = s > COURT_X - 20
     peaks.visible = sky.visible = s > COURT_X - 14
     blades.children.forEach((m, i) => { m.visible = Math.abs(GRASS_X + (i + 0.5) * SLICE - s) < SLICE / 2 + (wide ? 22 : 14) })
   }
-  return { group, u, sky, update }
+  return { group, u, sky, update, layout }
 }

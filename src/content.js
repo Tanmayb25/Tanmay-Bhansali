@@ -8,10 +8,11 @@ export const NINE_TO_FIVE =
   'I’m a software developer at Avalara, building tools that support and automate people processes.'
 
 // PLACEHOLDERS: swap in real projects, described in general terms only.
+// `image` is the name of a picture in the `work` folder. Entries with an `image` line show as stickers.
 export const PROJECTS = [
-  { title: 'Project one', text: 'Placeholder. What the tool does, and who it saves time for.' },
-  { title: 'Project two', text: 'Placeholder. What the tool does, and who it saves time for.' },
-  { title: 'Project three', text: 'Placeholder. What the tool does, and who it saves time for.' },
+  { title: 'Project one', text: 'Placeholder. What the tool does, and who it saves time for.', image: '' },
+  { title: 'Project two', text: 'Placeholder. What the tool does, and who it saves time for.', image: '' },
+  { title: 'Project three', text: 'Placeholder. What the tool does, and who it saves time for.', image: '' },
 ]
 
 export const AFTER_HOURS =
@@ -21,10 +22,10 @@ export const AFTER_HOURS =
 // PLACEHOLDERS: swap in real ATVA work. Add `link` to make the board clickable.
 export const STEPS = [
   { word: 'STORES', text: 'I build and set up e‑commerce stores.' },
-  { word: 'STORE ONE', text: 'Placeholder. The brand, what I set up, and what changed for them.' },
-  { word: 'STORE TWO', text: 'Placeholder. The brand, what I set up, and what changed for them.' },
+  { word: 'STORE ONE', text: 'Placeholder. The brand, what I set up, and what changed for them.', image: '' },
+  { word: 'STORE TWO', text: 'Placeholder. The brand, what I set up, and what changed for them.', image: '' },
   { word: 'CONTENT', text: 'I plan the content strategy that brings people in.' },
-  { word: 'BRAND ONE', text: 'Placeholder. The idea, the posts or videos, and how they did.' },
+  { word: 'BRAND ONE', text: 'Placeholder. The idea, the posts or videos, and how they did.', image: '' },
 ]
 
 export const TRAIL = {

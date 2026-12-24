@@ -17,6 +17,7 @@ export function buildContact(list) {
       a.href = w.href
       if (!w.href.startsWith('mailto')) { a.target = '_blank'; a.rel = 'noopener' }
     }
+    a.dataset.part = 'Say hi'
     a.append(name, detail)
     li.append(a)
     list.append(li)

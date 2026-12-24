@@ -4,16 +4,17 @@ import * as THREE from 'three'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import * as copy from './content.js'
-import { R, END, CONES, TITLE_X, AFTER_X, EDGE, RUN, RISE, STEPS, COURT_X, COURT_Y, stepX, climb, ballAt, buildRoll } from './path.js'
+import { R, END, CONES, TITLE_X, AFTER_X, EDGE, RUN, RISE, STEPS, COURT_X, COURT_Y, stepX, climb, ballAt, buildRoll, runAt, scrollFor } from './path.js'
 import { createBall } from './ball.js'
 import { paintMap, createPitch } from './pitch.js'
 import { createCones } from './cones.js'
 import { stairPaint, createStairs } from './stairs.js'
 import { createTrail, signX } from './trail.js'
-import { buildGallery } from './gallery.js'
+import { buildAlbum } from './gallery.js'
 import { createCinema, cinemaBall, SHOOT, WALL_Z } from './cinema.js'
 import { createStadium } from './stadium.js'
 import { buildContact } from './contact.js'
+import { buildCard } from './cards.js'
 import { buildTickets } from './tickets.js'
 
 const $ = (q) => document.querySelector(q)
@@ -31,8 +32,7 @@ $('#p-intro p').textContent = copy.INTRO
 $('#p-nine p').textContent = copy.NINE_TO_FIVE
 $('#p-after p').textContent = copy.AFTER_HOURS
 $('#p-trail p').textContent = copy.TRAIL.text
-$('.lead p').textContent = copy.GALLERY
-buildGallery($('.strip'))
+const album = buildAlbum($('#gallery'))
 const tickets = buildTickets($('#tickets'))
 buildContact($('#ways'))
 const boards = [
@@ -42,34 +42,15 @@ const boards = [
   { el: $('#p-trail'), s: COURT_X + 11, x: COURT_X + 8, y: COURT_Y + climb(COURT_X + 8), z: 4.2, range: 6 },
 ]
 copy.PROJECTS.slice(0, 3).forEach((p, i) => {
-  const el = document.createElement('article')
-  el.className = 'board'
-  const h = document.createElement('h3'), t = document.createElement('p')
-  h.textContent = p.title
-  t.textContent = p.text
-  el.append(h, t)
+  const el = buildCard(p, { part: '9 to 5' })
   $('#projects').append(el)
   const cx = CONES[i * 2]
   boards.push({ el, s: cx, x: cx + 1.1, z: -3.3, range: 5, above: true })
 })
-
 copy.STEPS.slice(0, STEPS).forEach((p, i) => {
-  const el = document.createElement('article')
-  el.className = 'board'
-  const h = document.createElement('h3'), t = document.createElement('p')
-  h.className = 'painted' // the visible word is on the step itself
-  h.textContent = p.word
-  t.textContent = p.text
-  el.append(h, t)
-  if (p.link) {
-    const a = document.createElement('a')
-    a.href = p.link
-    a.className = 'hint'
-    a.textContent = 'See it live'
-    el.append(a)
-  }
+  const el = buildCard({ ...p, title: p.word }, { part: 'After hours', painted: true })
   $('#steps').append(el)
-  boards.push({ el, s: stepX(i), x: stepX(i) - 3.4, y: -(i + 1) * RISE, z: 2.35, range: 4 })
+  boards.push({ el, s: stepX(i), x: stepX(i) - 3.4, y: -(i + 1) * RISE, z: 2.35, range: 4, reach: 6 })
 })
 
 /* ---------- renderer ---------- */
@@ -92,6 +73,7 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
 
+  const pixels = (run) => scrollFor(run) * view.ppu // where to scroll to reach a point on the run
   const scene = new THREE.Scene()
   const cam = new THREE.PerspectiveCamera(30, 1, 0.08, 420)
 
@@ -170,6 +152,7 @@ async function start() {
         scene.add(cinema.group)
         scene.remove(stadium.group)
         stadium.dispose()
+        trail.layout(narrow)
         stadium = createStadium(narrow, blades)
         stadium.group.visible = false
         scene.add(stadium.group)
@@ -188,28 +171,15 @@ async function start() {
     stadium?.place(cinema.H.screenX(cinema.H.exit / cinema.H.gap), view.box, WALL_Z)
   }
 
-  // The summit view shrinks into the first print of the gallery; this works out where it lands
+  // The summit view shrinks into the album's first sticker, and the cinema opens out of its last one
   function layoutGallery() {
-    const k = view.narrow ? Math.min(0.74, (view.h * 0.62) / view.h) : Math.min(0.6, (view.w * 0.64) / view.w)
-    view.print = { k, x: view.narrow ? view.w * 0.09 : view.w * 0.07, y: (view.h * (1 - k)) / 2 + 12 }
-    const slot = $('.slot').style
-    slot.width = `${view.w * k + view.print.x}px`
-    const last = $('.slot.last').style
-    last.width = `${view.w * k}px`
-    $('.strip').style.paddingRight = `${view.print.x}px`
-    // with only a few photos, keep enough distance for the summit print to leave before the cinema arrives
-    last.marginLeft = '0px'
-    const spare = view.w * 1.7 - ($('.strip').scrollWidth - view.w)
-    if (spare > 0) last.marginLeft = `${spare}px`
-    view.stripW = Math.max(0, $('.strip').scrollWidth - view.w)
-    view.swap = view.w * k + view.print.x + 60 // the canvas changes scene once the summit print is out of sight
-    view.door = END + SHOT + view.stripW / view.ppu // cinema print fully in view
+    Object.assign(view, { stickers: album.layout(view.w, view.h, view.narrow), tookSummit: false, tookDoor: false })
+    view.album = view.stickers.length
+    view.door = END + SHOT + view.album / view.ppu // last page down
     view.seat = view.door + DIVE // inside
-    $('#track').style.height = `${(view.seat + (cinema?.H.length ?? 60)) * view.ppu + view.h}px`
+    $('#track').style.height = `${pixels(view.seat + (cinema?.H.length ?? 60)) + view.h}px`
   }
   addEventListener('load', layoutGallery)
-  document.querySelectorAll('.strip img, .strip video').forEach((m) =>
-    m.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadedmetadata', () => { layoutGallery(); lenis?.resize() }))
   let rz
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { measure(); lenis?.resize() }, 120) })
 
@@ -224,16 +194,16 @@ async function start() {
     a.addEventListener('click', (e) => {
       e.preventDefault()
       if (!body.classList.contains('ready')) return
-      const y = a.dataset.s === 'end' || a.dataset.s === 'hi' ? maxScroll() : (a.dataset.s === 'movies' ? view.seat : +a.dataset.s) * view.ppu
+      const y = a.dataset.s === 'end' || a.dataset.s === 'hi' ? maxScroll() : pixels(a.dataset.s === 'movies' ? view.seat : +a.dataset.s)
       if (lenis) lenis.scrollTo(y, { duration: 2.2, easing: (t) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2) })
       else scrollTo(0, y)
     }))
 
   // tabbing to a photo brings it into view
-  $('.strip').addEventListener('focusin', (e) => {
-    const fig = e.target.closest('figure')
-    if (!fig || !e.target.matches(':focus-visible')) return
-    const y = (END + SHOT) * view.ppu + Math.min(view.stripW, Math.max(0, fig.offsetLeft - view.w * 0.3))
+  $('#gallery').addEventListener('focusin', (e) => {
+    const into = e.target.matches(':focus-visible') ? album.find(e.target) : null
+    if (into === null) return
+    const y = pixels(END + SHOT) + into
     if (lenis) lenis.scrollTo(y)
     else scrollTo(0, y)
   })
@@ -241,7 +211,7 @@ async function start() {
   $('#tickets').addEventListener('focusin', (e) => {
     const i = tickets.findIndex((t) => t.contains(e.target))
     if (i < 0 || !e.target.matches(':focus-visible')) return
-    const y = (view.seat + (i + 1) * cinema.H.gap) * view.ppu
+    const y = pixels(view.seat + (i + 1) * cinema.H.gap)
     if (lenis) lenis.scrollTo(y)
     else scrollTo(0, y)
   })
@@ -360,7 +330,7 @@ async function start() {
     lenis?.raf(now)
 
     /* where are we on the run */
-    const run = Math.max(0, scrollY / view.ppu)
+    const run = Math.max(0, runAt(scrollY / view.ppu))
     const at = Math.min(run, END)
     const past = run - END // beyond the summit: shutter, then gallery
     if (calm) {
@@ -405,9 +375,10 @@ async function start() {
     const hike = smoothstep(s, 119, 140), peak = smoothstep(s, 166, END - 1)
     const pitchA = degToRad(view.narrow ? lerp(54, 46, drill) - 6 * down : lerp(47, 35, drill) - 9 * down) - degToRad(lerp((view.narrow ? 17 : 13) * hike, view.narrow ? 37 : 30, peak))
     const yaw = degToRad(view.narrow ? 6 * down : -9 * drill + 11 * down) * (1 - hike) - degToRad(5 * hike * (1 - peak))
-    const far = view.dist * lerp(1, 0.92, drill) * (1 + (view.narrow ? 0.12 : 0.24) * down) * lerp(1, view.narrow ? 1.5 : 1.75, peak)
+    const wall = smoothstep(s, 134, 143) * (1 - smoothstep(s, 172, 180)) // room for the big photos
+    const far = (1 + (view.narrow ? 0.12 : 0.1) * wall) * view.dist * lerp(1, 0.92, drill) * (1 + (view.narrow ? 0.12 : 0.24) * down) * lerp(1, view.narrow ? 1.5 : 1.75, peak)
     dir.set(Math.sin(yaw) * Math.cos(pitchA), Math.sin(pitchA), Math.cos(yaw) * Math.cos(pitchA))
-    look.set(s + peak * (view.narrow ? 0.4 : 2.6), 0.2 + descent(s) + climb(s) + 1.5 * hike + (view.narrow ? 2.6 : 2.4) * peak, view.narrow ? lerp(1.0, 0.7, drill) : lerp(-0.35, -0.75, drill))
+    look.set(s + peak * (view.narrow ? 0.4 : 2.6), 0.2 + descent(s) + climb(s) + 1.5 * hike + (view.narrow ? 1.7 : 2.1) * wall + (view.narrow ? 2.6 : 2.4) * peak, view.narrow ? lerp(1.0, 0.7, drill) : lerp(-0.35, -0.75, drill))
     if (settle < 1 || zoom > 0) {
       const half = degToRad(view.fov / 2)
       const rest = R / (0.3 * Math.tan(half) * Math.min(1, cam.aspect))
@@ -418,7 +389,7 @@ async function start() {
     } else cam.position.copy(look).addScaledVector(dir, far)
     cam.lookAt(look)
 
-    const wantInside = Boolean(cinema && phase === 'run' && (past - SHOT) * view.ppu > view.swap)
+    const wantInside = Boolean(cinema && phase === 'run' && past >= SHOT && view.tookSummit)
     if (wantInside !== inside) houseLights(wantInside)
 
     /* light travels with the camera, snapped to avoid crawling shadow edges */
@@ -436,7 +407,7 @@ async function start() {
     sun.target.position.set(lx, ly, -1)
     sun.position.set(lx, ly, -1).addScaledVector(sunDir, 1.9)
 
-    if (pitch) {
+    if (trail) {
       pitch.u.uTime.value = calm ? 0 : time
       pitch.u.uCamX.value = look.x
       pitch.u.uBall.value.copy(pos)
@@ -444,15 +415,18 @@ async function start() {
       pitch.blades.visible = s < EDGE + 20
       cones.group.visible = s < EDGE
       stairs.group.visible = s > EDGE - 24 && s < COURT_X + 34
-      trail.update(s, peak > 0)
+      trail.update(s, peak > 0, calm)
       trail.u.uTime.value = calm ? 0 : time
       trail.sky.position.copy(cam.position)
     }
     if (inside) view.reel = sitDown(run, dt)
     // once the shutter has fired the view is a photograph, so stop drawing it
-    const frozen = phase === 'run' && past > 0.6 && !(inside && run > view.door - view.w / view.ppu)
-    if (!frozen || view.dirty) renderer.render(scene, cam)
+    const frozen = phase === 'run' && past > 0.6 && !(inside && run >= view.door)
+    if (!frozen || view.dirty || clicked === false) renderer.render(scene, cam)
     view.dirty = false
+    // copy the view into its sticker straight after drawing it, while the picture is still there
+    if (frozen && !inside && !view.tookSummit && s === END) { renderer.render(scene, cam); stick(album.summit); view.tookSummit = true }
+    if (inside && !view.tookDoor && run <= view.door) { renderer.render(scene, cam); stick(album.door); view.tookDoor = true }
     if (phase === 'run') placeGallery(past, run)
     if (body.classList.contains('ready')) placeInterface()
 
@@ -462,7 +436,7 @@ async function start() {
       slow += raw
       if (frames === 90) {
         const mean = slow / 90
-        const setDpr = (v) => { dpr = v; renderer.setPixelRatio(v); renderer.setSize(view.w, view.h) }
+        const setDpr = (v) => { dpr = v; renderer.setPixelRatio(v); renderer.setSize(view.w, view.h); renderer.render(scene, cam) } // resizing wipes the picture, so redraw at once
         if (tune && mean > tune.mean * 0.9) { setDpr(tune.dpr); tune = null; tuned = true } // fewer pixels didn't help: put them back
         else if (!tuned && mean > 1 / 42 && dpr > 0.85) { tune = { mean, dpr }; setDpr(Math.max(0.85, dpr * 0.8)) }
         else tune = null
@@ -471,33 +445,33 @@ async function start() {
     }
   }
 
+  function stick(canvas) {
+    canvas.getContext('2d').drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height)
+  }
   function placeGallery(past, run) {
     const fired = past > 0.6 && run < view.seat
     if (fired !== clicked) {
       clicked = fired
       if (fired && !calm && past < SHOT) $('#flash').animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 650, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
       body.classList.toggle('developed', fired)
+      if (!fired) album.pause()
     }
     body.classList.toggle('cinema', run >= view.seat)
-    if (!fired) body.classList.remove('opening')
     const c = $('#scene').style, p = $('#print').style
-    if (!fired) { if (c.transform) c.transform = ''; return }
+    if (!fired) { if (c.transform) c.transform = ''; body.classList.remove('stuck'); return }
     const ease = (k) => (calm ? Math.round(k) : k * k * (3 - 2 * k))
     const shrink = calm ? 1 : ease(clamp((past - 0.9) / (SHOT - 1.6), 0, 1))
     const open = ease(clamp((run - view.door) / (DIVE - 0.4), 0, 1))
-    const slide = clamp((past - SHOT) * view.ppu, 0, view.stripW)
-    body.classList.toggle('opening', open > 0)
-    const small = shrink * (1 - open) // 0 fills the window, 1 is a print on the strip
-    // the summit hangs at the left end of the strip, the cinema at the right end
-    const home = inside ? view.w * (1 - view.print.k) - view.print.x + view.stripW - slide : view.print.x - slide
-    const z = lerp(1, view.print.k, small), x = home * small, y = view.print.y * small
-    const edge = lerp(0, view.narrow ? 9 : 14, small)
+    album.update(clamp((past - SHOT) * view.ppu, 0, view.album), calm)
+    // between the two, both views are flat stickers on their pages and the real canvas is put away
+    body.classList.toggle('stuck', (shrink === 1 && view.tookSummit && open === 0) || (open > 0 && !inside))
+    const small = shrink * (1 - open) // 0 fills the window, 1 is stuck in the album
+    const home = open > 0 ? view.stickers.door : view.stickers.summit
+    const z = lerp(1, home.k, small), x = home.x * small, y = home.y * small
+    const edge = 10 * small
     c.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${z.toFixed(4)})`
-    p.width = `${(view.w * z + edge * 2).toFixed(1)}px`
-    p.height = `${(view.h * z + edge * 2).toFixed(1)}px`
-    p.transform = `translate3d(${(x - edge).toFixed(1)}px, ${(y - edge).toFixed(1)}px, 0)`
-    $('.strip').style.transform = `translate3d(${-slide.toFixed(1)}px, 0, 0)`
-    $('#gallery').style.setProperty('--in', shrink.toFixed(3))
+    // scaled rather than resized, so the browser never repaints it
+    p.transform = `translate3d(${(x - edge).toFixed(1)}px, ${(y - edge).toFixed(1)}px, 0) scale(${((view.w * z + edge * 2) / view.w).toFixed(4)}, ${((view.h * z + edge * 2) / view.h).toFixed(4)})`
   }
   const screen = (x, y, z) => {
     v.set(x, y, z).project(cam)
@@ -510,12 +484,12 @@ async function start() {
       if (stacked) { b.el.classList.toggle('on', near < Math.min(b.range, 4)); continue }
       let [x, y] = screen(b.x, b.y ?? 0, b.z)
       const w = b.el.offsetWidth, h = b.el.offsetHeight
-      const on = x > -w && x < view.w && near < 16
-      b.el.classList.toggle('on', on)
-      if (!on) continue
+      const near16 = x > -w && x < view.w && near < 16
+      b.el.classList.toggle('on', near16 && near < (b.reach ?? 16)) // steps wait their turn, so they don't cover the next painted word
+      if (!near16) continue
       if (b.above) y -= h
-      y = clamp(y, 76, view.h - h - 24)
-      b.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+      y = clamp(y, 84, view.h - h - 24)
+      b.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(var(--tilt, 0deg))`
     }
     const seated = body.classList.contains('cinema')
     tickets.forEach((t, i) => {
@@ -550,7 +524,7 @@ async function start() {
   cones = createCones()
   steps = stairPaint(renderer.capabilities.maxTextureSize, view.narrow)
   stairs = createStairs(steps)
-  trail = await createTrail(coarse ? 28000 : 68000)
+  trail = await createTrail(coarse ? 28000 : 68000, view.narrow)
   cinema = createCinema(view.narrow)
   stadium = createStadium(view.narrow, blades)
   scene.add(cinema.group, stadium.group)
@@ -559,7 +533,7 @@ async function start() {
   loaded = 0.75
   await pause()
   world.visible = true
-  trail.update(COURT_X, true) // everything on, so it all compiles now rather than mid-scroll
+  trail.update(signX(1), true, true) // everything on, so it all compiles now rather than mid-scroll
   const compiled = renderer.compileAsync(scene, cam)
   world.visible = cinema.group.visible = stadium.group.visible = false
   layoutGallery()
@@ -567,7 +541,7 @@ async function start() {
   await compiled
   view.ready = true
   loaded = 1
-  if (import.meta.env.DEV) window.__run = { loadMs: Math.round(performance.now()), cam, renderer, view, get H() { return cinema.H }, get s() { return s }, get phase() { return phase }, get dpr() { return dpr }, hop }
+  if (import.meta.env.DEV) window.__run = { loadMs: Math.round(performance.now()), cam, renderer, view, pixels, get H() { return cinema.H }, get s() { return s }, get phase() { return phase }, get dpr() { return dpr }, hop }
 }
 
 // The camera follows an even slope while the ball bounces from step to step

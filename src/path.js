@@ -3,6 +3,11 @@ import { Quaternion, Vector3, MathUtils } from 'three'
 export const R = 0.55 // ball radius, in world units (about 5 units to the metre)
 export const SUMMIT = 184
 export const END = SUMMIT // the ball stops here; scrolling on opens the gallery
+// On the trail the ball covers more ground for each bit of scrolling
+const FOOT = 121, PACE = 2
+const SAVED = (SUMMIT - FOOT) * (1 - 1 / PACE)
+export const runAt = (u) => (u < FOOT ? u : u < SUMMIT - SAVED ? FOOT + (u - FOOT) * PACE : u + SAVED)
+export const scrollFor = (run) => (run < FOOT ? run : run < SUMMIT ? FOOT + (run - FOOT) / PACE : run - SAVED)
 export const CONES = [26, 32, 38, 44, 50]
 export const CONE_Z = 0.1
 export const TITLE_X = 14
